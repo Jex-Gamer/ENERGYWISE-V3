@@ -97,7 +97,7 @@ async function refresh() {
 function activateTab(tabId) {
   document.querySelectorAll(".tab-button").forEach(button => button.classList.toggle("active", button.dataset.tab === tabId));
   document.querySelectorAll(".tab-panel").forEach(panel => panel.classList.toggle("active", panel.id === tabId));
-  if (tabId === "statisticsTab") Object.values(chartInstances).forEach(chart => chart.resize());
+  if (tabId === "statisticsTab" || tabId === "appliancesTab") Object.values(chartInstances).forEach(chart => chart.resize());
 }
 document.querySelectorAll(".tab-button").forEach(button => button.addEventListener("click", () => activateTab(button.dataset.tab)));
 async function checkServer() {
