@@ -105,3 +105,4 @@ footer { text-align: center; color: #89959a; font-size: 11px; padding: 20px; }
   .insight-topline { flex-direction: column; }
   .savings-row, .audit-grid { grid-template-columns: 1fr; }
 }
+\n.appliance-form{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.appliance-form label{display:flex;flex-direction:column;gap:6px;color:#53636a;font-size:12px}.appliance-form input,.appliance-form select{width:100%;padding:10px;border:1px solid #d8e1e4;border-radius:6px;font:inherit}.appliance-form .full{grid-column:1/-1}.appliance-actions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:16px}.appliance-actions input{max-width:220px}@media(max-width:750px){.appliance-form{grid-template-columns:1fr 1fr}}@media(max-width:520px){.appliance-form{grid-template-columns:1fr}.appliance-form .full{grid-column:auto}}
