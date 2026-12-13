@@ -1,7 +1,7 @@
 const $ = id => document.getElementById(id);
 const chartInstances = {};
 const WORKSPACE_KEY = "energywise_workspace_id_v1";
-const CSV_KEY = "energywise_csv_backup_v1";
+const CSV_KEY = "energywise_csv_backup_v1";\nconst APPLIANCE_KEY = "energywise_appliances_v1";\nlet appliances = JSON.parse(localStorage.getItem(APPLIANCE_KEY) || "[]");
 let workspaceId = localStorage.getItem(WORKSPACE_KEY);
 if (!workspaceId) {
   workspaceId = crypto.randomUUID();
@@ -78,7 +78,7 @@ function renderInsights(data) {
 async function refresh() {
   try {
     const data = await api("/api/analysis");
-    renderMetrics(data); renderCharts(data); renderStatistics(data); renderModels(data); renderAnomalies(data); renderForecast(data); renderInsights(data);
+    renderMetrics(data); renderCharts(data); renderStatistics(data); renderModels(data); renderAnomalies(data); renderForecast(data); renderInsights(data);\n    renderAppliances(data.summary.average_cost_per_kwh);
     showMessage("Statistics and hidden-waste analysis refreshed for this browser workspace.");
   } catch (error) {
     $("recordCount").textContent = "No valid dataset loaded yet.";
@@ -136,4 +136,41 @@ async function initialize() {
     showMessage(error.message, true);
   }
 }
+function saveAppliances() { localStorage.setItem(APPLIANCE_KEY, JSON.stringify(appliances)); }
+function renderAppliances(rate = null) {
+  const known = appliances.filter(x => Number.isFinite(x.annual_kwh));
+  const total = known.reduce((s,x) => s + x.annual_kwh * x.quantity, 0);
+  const cost = rate > 0 ? total * rate : null;
+  const missing = appliances.filter(x => !Number.isFinite(x.annual_kwh)).length;
+  $("applianceMetrics").innerHTML = [
+    ["Known annual energy", fmt(total,1), "kWh/year"],
+    ["Estimated annual cost", cost === null ? "—" : "$"+fmt(cost), "USD/year · bill rate"],
+    ["Appliances tracked", String(appliances.reduce((s,x)=>s+x.quantity,0)), "devices / quantities"],
+    ["Missing annual kWh", String(missing), "need measurement/source"]
+  ].map(([l,v,u])=>`<article class="metric"><span>${l}</span><strong>${v}</strong><small>${u}</small></article>`).join("");
+  $("applianceTable").innerHTML = appliances.length ? `<table><thead><tr><th>Appliance / model</th><th>Qty</th><th>Annual kWh</th><th>Rated input</th><th>Data source</th><th>Annual cost</th><th>Action</th></tr></thead><tbody>${appliances.map((x,i)=>`<tr><td>${escapeHtml(x.name)}<br><small>${escapeHtml(x.model||"")}</small><br><small>${escapeHtml(x.notes||"")}</small></td><td>${x.quantity}</td><td>${Number.isFinite(x.annual_kwh)?fmt(x.annual_kwh,1):"Not provided"}</td><td>${Number.isFinite(x.watts)?fmt(x.watts,0)+" W":"—"}</td><td>${escapeHtml(x.source)}</td><td>${Number.isFinite(x.annual_kwh)&&rate>0?"$"+fmt(x.annual_kwh*x.quantity*rate):"—"}</td><td><button class="danger" data-remove-appliance="${i}">Remove</button></td></tr>`).join("")}</tbody></table>` : "No appliances added yet.";
+  document.querySelectorAll("[data-remove-appliance]").forEach(b=>b.addEventListener("click",()=>{appliances.splice(Number(b.dataset.removeAppliance),1);saveAppliances();renderAppliances(rate);}));
+  drawChart("applianceChart",{type:"bar",data:{labels:known.map(x=>x.name),datasets:[{label:"Annual energy (kWh/year)",data:known.map(x=>x.annual_kwh*x.quantity)}]},options:commonOptions("kWh per year")});
+}
+$("addAppliance").addEventListener("click",()=>{
+  const name=$("applianceName").value.trim(); if(!name){$("applianceMessage").textContent="Enter an appliance name.";return;}
+  const q=Math.max(1,Number($("applianceQty").value)||1), k=$("applianceKwh").value.trim(), w=$("applianceWatts").value.trim();
+  appliances.push({name,model:$("applianceModel").value.trim(),quantity:q,annual_kwh:k===""?null:Number(k),watts:w===""?null:Number(w),source:$("applianceSource").value,notes:$("applianceNotes").value.trim()});
+  saveAppliances(); renderAppliances(); $("applianceMessage").textContent="Appliance added. Annual kWh is only counted when supplied."; 
+  ["applianceName","applianceModel","applianceKwh","applianceWatts","applianceNotes"].forEach(id=>$(id).value="");
+});
+$("downloadApplianceTemplate").addEventListener("click",()=>{
+  const csv="Appliance,Model,Quantity,Annual_kWh,Rated_Input_W,Data_Source,Notes\\n";
+  const blob=new Blob([csv],{type:"text/csv"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="energywise_appliance_template.csv";a.click();URL.revokeObjectURL(url);
+});
+$("importAppliances").addEventListener("click",async()=>{
+  const f=$("applianceFile").files[0];if(!f){$("applianceMessage").textContent="Choose an appliance CSV first.";return;}
+  try{
+    const lines=(await f.text()).trim().split(/\\r?\\n/);const parse=line=>{const out=[];let v="",q=false;for(let i=0;i<line.length;i++){const c=line[i];if(c==='"'){if(q&&line[i+1]==='"'){v+='"';i++;}else q=!q;}else if(c===","&&!q){out.push(v.trim());v="";}else v+=c;}out.push(v.trim());return out;};
+    const headers=parse(lines.shift()).map(x=>x.toLowerCase().replace(/[^a-z0-9]+/g,"_"));
+    for(const line of lines){const r=parse(line),get=(...keys)=>{const i=headers.findIndex(h=>keys.includes(h));return i<0?"":r[i]||"";};const name=get("appliance","name");if(!name)continue;const n=get("annual_kwh","annual_energy_kwh","kwh_per_year");const w=get("rated_input_w","rated_input_watts","watts");appliances.push({name,model:get("model"),quantity:Math.max(1,Number(get("quantity"))||1),annual_kwh:n===""?null:Number(n),watts:w===""?null:Number(w),source:get("data_source","source")||"User supplied",notes:get("notes")});}
+    saveAppliances();renderAppliances();$("applianceMessage").textContent="Appliance CSV imported. Check source labels and values.";
+  }catch(e){$("applianceMessage").textContent="Could not read CSV: "+e.message;}
+});
+renderAppliances();
 initialize();
