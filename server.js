@@ -24,7 +24,7 @@ function workspaceId(req, res) {
 }
 
 app.get("/api/health", (req, res) => {
-  res.json({ ok: true, app: "ENERGYWISE", version: "2.2.0", mode: "isolated-browser-workspaces" });
+  res.json({ ok: true, app: "ENERGYWISE", version: "5.0.0", version: "5.0.0", mode: "isolated-browser-workspaces" });
 });
 
 app.get("/api/bills", (req, res) => {
