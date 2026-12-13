@@ -1,4 +1,4 @@
-# ENERGYWISE 2.2 — Public Team Demo
+# ENERGYWISE V5 — Appliance-aware household energy analysis
 
 ENERGYWISE is a Node.js web application with two sections:
 
@@ -80,3 +80,15 @@ Create a separate synthetic test copy of the real dataset, inject known +20%, +4
 - Port 3000 is in use: set `PORT=3001` before `npm start`, then open `http://localhost:3001`.
 - Blank charts: check internet access for the Chart.js CDN.
 - Date import errors: use actual `YYYY-MM-DD` dates with correct years.
+
+
+## V5 additions
+- Appliance inventory with annual kWh, quantity, rated input watts, model, source, and notes.
+- Appliance inventory CSV import and downloadable template.
+- Known annual energy and indicative annual cost based on the imported bill-derived average cost per kWh. Unknown annual kWh is not invented.
+- Local Isolation Forest anomaly scoring over daily-normalized kWh and bill cost per kWh, shown alongside the existing IQR and robust-Z screens. This is a small-sample exploratory detector, not a trained household-specific neural network.
+- Bill CSV importer recognizes common aliases for electricity usage and bill charges. For accurate cost, use the current-period electricity charges column (not prior balance or total amount due).
+- Starter appliance records are prefilled for the user's listed devices: refrigerator (653 kWh/year), microwave (1650 W input only), washer (IMEF/IWF only), dryer (awaiting verified data), and TV (proxy model not verified). These are editable local-browser entries.
+
+### AI / model transparency
+The anomaly detector includes a local Isolation Forest algorithm and the recommendations remain deterministic, explainable rules based on the bill data. There is no external generative-AI service, API key, or chatbot. Do not describe rule-generated recommendations as LLM-generated responses.
