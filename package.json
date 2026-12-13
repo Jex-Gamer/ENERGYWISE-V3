@@ -1,8 +1,8 @@
 {
   "name": "energywise",
-  "version": "2.2.0",
+  "version": "5.0.0",
   "private": true,
-  "description": "Public team demo for household electricity statistics and explainable hidden-waste analysis",
+  "description": "V3-based household energy statistics, local anomaly detection, and appliance energy inventory",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

@@ -45,7 +45,43 @@ function round(value, places = 2) {
   return Number(value.toFixed(places));
 }
 
-function buildInsights(enriched, stats) {
+
+function averagePathLength(n) {
+  if (n <= 1) return 0;
+  if (n === 2) return 1;
+  const harmonic = Array.from({length:n-1},(_,i)=>1/(i+1)).reduce((a,b)=>a+b,0);
+  return 2*harmonic - 2*(n-1)/n;
+}
+// Isolation Forest: randomized feature selection and split points isolate unusual bill periods.
+function isolationForestScores(points, treeCount = 120) {
+  const n = points.length;
+  if (n < 6) return points.map(() => null);
+  const maxDepth = Math.ceil(Math.log2(n));
+  const paths = points.map(() => []);
+  function build(sample, depth) {
+    if (depth >= maxDepth || sample.length <= 1) return { size: sample.length };
+    const dimensions = sample[0].length;
+    const feature = Math.floor(Math.random() * dimensions);
+    const values = sample.map(p => p[feature]);
+    const min = Math.min(...values), max = Math.max(...values);
+    if (min === max) return { size: sample.length };
+    const split = min + Math.random() * (max-min);
+    const left = sample.filter(p => p[feature] < split);
+    const right = sample.filter(p => p[feature] >= split);
+    if (!left.length || !right.length) return { size: sample.length };
+    return { feature, split, left: build(left, depth+1), right: build(right, depth+1) };
+  }
+  function pathLength(point,node,depth=0) {
+    if (node.size !== undefined) return depth + averagePathLength(node.size);
+    return pathLength(point, point[node.feature] < node.split ? node.left : node.right, depth+1);
+  }
+  const trees = Array.from({length:treeCount},()=>build(points,0));
+  return points.map(point=>{
+    const avgPath=trees.reduce((sum,tree)=>sum+pathLength(point,tree),0)/treeCount;
+    return Math.pow(2,-avgPath/averagePathLength(n));
+  });
+}
+\nfunction buildInsights(enriched, stats) {
   const insights = [];
   const daily = enriched.map(b => b.daily_kwh);
   const typicalDaily = median(daily);
@@ -155,12 +191,12 @@ function analyzeBills(rawBills) {
   const mad = median(daily.map(value => Math.abs(value - med)));
   const robustScale = 1.4826 * mad;
   const regression = linearRegression(enriched.map((_, i) => i + 1), daily);
-  const anomalyResults = enriched.map((bill, index) => {
+  const mlPoints = enriched.map(b => [b.daily_kwh, b.cost_per_kwh || 0]);\n  const isolationScores = isolationForestScores(mlPoints);\n  const anomalyResults = enriched.map((bill, index) => {
     const z = sd === 0 ? 0 : (bill.daily_kwh - avg) / sd;
     const robustZ = robustScale === 0 ? (bill.daily_kwh === med ? 0 : null) : (bill.daily_kwh - med) / robustScale;
     const iqrFlag = bill.daily_kwh < q1 - 1.5 * iqr || bill.daily_kwh > q3 + 1.5 * iqr;
     const madFlag = robustZ !== null && Math.abs(robustZ) >= 3;
-    return { period_start: bill.period_start, period_end: bill.period_end, electricity_kwh: round(bill.electricity_kwh), daily_kwh: round(bill.daily_kwh), z_score: round(z, 3), robust_z_score: round(robustZ, 3), iqr_flag: iqrFlag, mad_flag: madFlag, flagged: iqrFlag || madFlag, change_percent: index === 0 ? null : round(((daily[index] - daily[index - 1]) / daily[index - 1]) * 100) };
+    return { period_start: bill.period_start, period_end: bill.period_end, isolation_forest_score: round(isolationScores[index], 4), ml_flag: isolationScores[index] !== null && isolationScores[index] >= 0.62, electricity_kwh: round(bill.electricity_kwh), daily_kwh: round(bill.daily_kwh), z_score: round(z, 3), robust_z_score: round(robustZ, 3), iqr_flag: iqrFlag, mad_flag: madFlag, flagged: iqrFlag || madFlag, change_percent: index === 0 ? null : round(((daily[index] - daily[index - 1]) / daily[index - 1]) * 100) };
   });
   const nextDaily = regression ? Math.max(0, regression.intercept + regression.slope * (enriched.length + 1)) : avg;
   const typicalDays = median(enriched.map(b => b.billing_days));
@@ -177,4 +213,4 @@ function analyzeBills(rawBills) {
     chart_data: enriched.map((bill, index) => ({ period: `${bill.period_start} to ${bill.period_end}`, period_start: bill.period_start, usage_kwh: round(bill.electricity_kwh), daily_kwh: round(bill.daily_kwh), charges: round(bill.current_charges), daily_charge: round(bill.daily_charge), cost_per_kwh: round(bill.cost_per_kwh, 4), regression_daily_kwh: regression ? round(regression.predicted[index]) : null }))
   };
 }
-module.exports = { analyzeBills, mean, median, quantile, sampleStdDev, correlation, linearRegression };
+module.exports = { analyzeBills, mean, median, quantile, sampleStdDev, correlation, linearRegression, isolationForestScores };

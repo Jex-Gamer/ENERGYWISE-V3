@@ -1,7 +1,15 @@
 const $ = id => document.getElementById(id);
 const chartInstances = {};
 const WORKSPACE_KEY = "energywise_workspace_id_v1";
-const CSV_KEY = "energywise_csv_backup_v1";\nconst APPLIANCE_KEY = "energywise_appliances_v1";\nlet appliances = JSON.parse(localStorage.getItem(APPLIANCE_KEY) || "[]");
+const CSV_KEY = "energywise_csv_backup_v1";\nconst APPLIANCE_KEY = "energywise_appliances_v1";
+const starterAppliances = [
+ {name:"Refrigerator",model:"LG LRFWS2906S/00",quantity:1,annual_kwh:653,watts:350,source:"Manufacturer annual energy estimate",notes:"Label lists 350 W rating; annual energy figure supplied separately."},
+ {name:"Microwave",model:"GE PEB7227AN4DD",quantity:1,annual_kwh:null,watts:1650,source:"Rated input from manufacturer label",notes:"1650 W input is not annual kWh; actual usage depends on minutes used."},
+ {name:"Washing machine",model:"LG WT7800CW",quantity:1,annual_kwh:null,watts:null,source:"Efficiency metrics only",notes:"IMEF 2.76 and IWF 3.2 are efficiency metrics, not annual kWh."},
+ {name:"Clothes dryer",model:"LG (model not entered)",quantity:1,annual_kwh:null,watts:null,source:"Awaiting model / energy data",notes:"Enter the exact model and verified annual kWh if available."},
+ {name:"Television",model:"LG 75QNED80URA (proxy)",quantity:1,annual_kwh:null,watts:null,source:"Comparable-model proxy not verified",notes:"Do not treat proxy model as the exact TV specification."}
+];
+let appliances = JSON.parse(localStorage.getItem(APPLIANCE_KEY) || "null") || starterAppliances;
 let workspaceId = localStorage.getItem(WORKSPACE_KEY);
 if (!workspaceId) {
   workspaceId = crypto.randomUUID();
@@ -58,7 +66,7 @@ function renderModels(data) {
   $("modelResults").innerHTML = items.map(([label, value, note]) => `<div class="result-item"><span>${label}</span><strong>${fmt(value, 4)}</strong><span>${note}</span></div>`).join("");
 }
 function renderAnomalies(data) {
-  $("anomalyTable").innerHTML = `<table><thead><tr><th>Period start</th><th>Period end</th><th>kWh</th><th>kWh/day</th><th>Z-score</th><th>Robust Z</th><th>IQR flag</th><th>MAD flag</th><th>Screening</th></tr></thead><tbody>${data.anomalies.map(row => `<tr><td>${escapeHtml(row.period_start)}</td><td>${escapeHtml(row.period_end)}</td><td>${fmt(row.electricity_kwh, 0)}</td><td>${fmt(row.daily_kwh)}</td><td>${fmt(row.z_score, 3)}</td><td>${fmt(row.robust_z_score, 3)}</td><td>${row.iqr_flag ? "Yes" : "No"}</td><td>${row.mad_flag ? "Yes" : "No"}</td><td class="${row.flagged ? "flag" : "normal"}">${row.flagged ? "Unusual" : "Within screen"}</td></tr>`).join("")}</tbody></table>`;
+  $("anomalyTable").innerHTML = `<table><thead><tr><th>Period start</th><th>Period end</th><th>kWh</th><th>kWh/day</th><th>Z-score</th><th>Robust Z</th><th>Isolation Forest score</th><th>ML flag</th><th>IQR flag</th><th>MAD flag</th><th>Screening</th></tr></thead><tbody>${data.anomalies.map(row => `<tr><td>${escapeHtml(row.period_start)}</td><td>${escapeHtml(row.period_end)}</td><td>${fmt(row.electricity_kwh, 0)}</td><td>${fmt(row.daily_kwh)}</td><td>${fmt(row.z_score, 3)}</td><td>${fmt(row.robust_z_score, 3)}</td><td>${fmt(row.isolation_forest_score, 4)}</td><td>${row.ml_flag ? "Review" : "No"}</td><td>${row.iqr_flag ? "Yes" : "No"}</td><td>${row.mad_flag ? "Yes" : "No"}</td><td class="${row.flagged ? "flag" : "normal"}">${row.flagged ? "Unusual" : "Within screen"}</td></tr>`).join("")}</tbody></table>`;
 }
 function renderForecast(data) {
   const f = data.forecast;
